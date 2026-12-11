@@ -1,8 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/krisharma955/spring-create/internal/ui"
 	"github.com/spf13/cobra"
@@ -40,10 +43,13 @@ func NewRootCmd() *cobra.Command {
 	return rootCmd
 }
 
-// Execute runs the root command and prints styled errors if any occur.
+// Execute runs the root command with signal cancellation and prints styled errors if any occur.
 func Execute() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	rootCmd := NewRootCmd()
-	if err := rootCmd.Execute(); err != nil {
+	if err := rootCmd.ExecuteContext(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, ui.Error(err.Error()))
 		return err
 	}
