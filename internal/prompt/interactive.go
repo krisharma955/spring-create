@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/huh"
 	"github.com/krisharma955/spring-create/internal/generator"
+	"github.com/krisharma955/spring-create/internal/selector"
 	"github.com/krisharma955/spring-create/internal/ui"
 	"github.com/krisharma955/spring-create/internal/validator"
 )
@@ -147,26 +148,16 @@ func RunInteractive(cfg *generator.ProjectConfig, meta *generator.Metadata) (*ge
 		return nil, err
 	}
 
-	// Step 4: Dependencies Multi-Select
-	depOpts := dependencyOptions(meta)
-	if len(depOpts) > 0 {
-		depForm := huh.NewForm(
-			huh.NewGroup(
-				huh.NewMultiSelect[string]().
-					Title("Select dependencies").
-					Description("Type / to filter, Space to toggle, Enter to confirm").
-					Options(depOpts...).
-					Height(15).
-					Value(&cfg.Dependencies),
-			),
-		).WithTheme(huh.ThemeCharm())
-
-		if err := depForm.Run(); err != nil {
-			if errors.Is(err, huh.ErrUserAborted) {
+	// Step 4: Persistent Dependency Selector (Bubble Tea)
+	if len(meta.AllDependencies()) > 0 {
+		selected, err := selector.Run(meta, cfg.Dependencies)
+		if err != nil {
+			if errors.Is(err, selector.ErrCancelled) {
 				return nil, ErrCancelled
 			}
 			return nil, err
 		}
+		cfg.Dependencies = selected
 	}
 
 	// Step 5: Review & Confirm
@@ -216,27 +207,6 @@ func selectOptions(values []generator.SelectOption) []huh.Option[string] {
 		opts = append(opts, huh.NewOption(v.Name, v.ID))
 	}
 	return opts
-}
-
-func dependencyOptions(meta *generator.Metadata) []huh.Option[string] {
-	var opts []huh.Option[string]
-	for _, group := range meta.Dependencies.Values {
-		for _, dep := range group.Values {
-			label := fmt.Sprintf("[%s] %s — %s", group.Name, dep.Name, truncate(dep.Description, 50))
-			opts = append(opts, huh.NewOption(label, dep.ID))
-		}
-	}
-	return opts
-}
-
-func truncate(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	if max <= 3 {
-		return s[:max]
-	}
-	return s[:max-3] + "..."
 }
 
 func printSummary(cfg *generator.ProjectConfig) {
