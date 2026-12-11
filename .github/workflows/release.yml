@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test -v ./...
+
+      - name: Build cross-platform binaries
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          LDFLAGS="-s -w -X github.com/krisharma955/spring-create/cmd.Version=${VERSION} -X github.com/krisharma955/spring-create/cmd.Commit=${GITHUB_SHA::7} -X github.com/krisharma955/spring-create/cmd.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          GOOS=darwin GOARCH=arm64 go build -ldflags "$LDFLAGS" -o dist/spring-create-darwin-arm64 .
+          GOOS=darwin GOARCH=amd64 go build -ldflags "$LDFLAGS" -o dist/spring-create-darwin-amd64 .
+          GOOS=linux GOARCH=amd64 go build -ldflags "$LDFLAGS" -o dist/spring-create-linux-amd64 .
+          GOOS=windows GOARCH=amd64 go build -ldflags "$LDFLAGS" -o dist/spring-create-windows-amd64.exe .
+          cd dist && sha256sum spring-create-* > checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
