@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/krisharma955/spring-create/internal/archive"
+	"github.com/krisharma955/spring-create/internal/config"
 	"github.com/krisharma955/spring-create/internal/downloader"
 	"github.com/krisharma955/spring-create/internal/generator"
 	"github.com/krisharma955/spring-create/internal/prompt"
@@ -59,6 +60,11 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		ctx = context.Background()
 	}
 
+	userCfg, err := config.Load("")
+	if err != nil {
+		return err
+	}
+
 	fmt.Println(ui.Banner())
 	fmt.Println(ui.Info("Fetching Spring Initializr metadata..."))
 
@@ -69,6 +75,7 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	cfg := buildInitialConfig(cmd, args, meta)
+	config.ApplyToProjectConfig(userCfg, cfg)
 
 	if !opts.quick {
 		cfg, err = prompt.RunInteractive(cfg, meta)
