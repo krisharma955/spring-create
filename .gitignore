@@ -1,0 +1,19 @@
+# Binaries
+spring-create
+dist/
+*.exe
+*.test
+
+# Go
+*.out
+coverage.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
