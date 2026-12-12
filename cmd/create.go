@@ -18,19 +18,20 @@ import (
 )
 
 type createOptions struct {
-	name      string
-	group     string
-	artifact  string
-	pkg       string
-	build     string
-	language  string
-	java      string
-	boot      string
-	deps      []string
-	dir       string
-	quick     bool
-	force     bool
-	apiURL    string
+	name         string
+	group        string
+	artifact     string
+	pkg          string
+	build        string
+	language     string
+	java         string
+	boot         string
+	configFormat string
+	deps         []string
+	dir          string
+	quick        bool
+	force        bool
+	apiURL       string
 }
 
 var opts createOptions
@@ -46,6 +47,7 @@ func registerCreateFlags(cmd *cobra.Command) {
 	f.StringVar(&opts.language, "language", "", "Programming language (java, kotlin, groovy)")
 	f.StringVar(&opts.java, "java", "", "Java version (e.g., 21, 17)")
 	f.StringVar(&opts.boot, "boot", "", "Spring Boot version")
+	f.StringVar(&opts.configFormat, "config-format", "", "Spring configuration file format (properties, yaml)")
 	f.StringSliceVar(&opts.deps, "deps", nil, "Comma-separated dependency IDs (e.g., web,data-jpa,postgresql)")
 	f.StringVar(&opts.dir, "dir", "", "Output directory")
 	f.BoolVar(&opts.quick, "quick", false, "Skip interactive prompts and use flags/defaults")
@@ -152,6 +154,9 @@ func buildInitialConfig(cmd *cobra.Command, args []string, meta *generator.Metad
 	if cmd.Flags().Changed("boot") {
 		cfg.BootVersion = opts.boot
 	}
+	if cmd.Flags().Changed("config-format") {
+		cfg.ConfigurationFileFormat = opts.configFormat
+	}
 	if cmd.Flags().Changed("deps") {
 		cfg.Dependencies = cleanDeps(opts.deps)
 	}
@@ -197,6 +202,9 @@ func applyQuickDefaults(cfg *generator.ProjectConfig, meta *generator.Metadata) 
 	}
 	if cfg.Packaging == "" {
 		cfg.Packaging = meta.Packaging.Default
+	}
+	if cfg.ConfigurationFileFormat == "" {
+		cfg.ConfigurationFileFormat = meta.ConfigurationFileFormat.Default
 	}
 	if cfg.OutputDir == "" {
 		cfg.OutputDir = "./" + cfg.ArtifactID

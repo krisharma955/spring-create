@@ -13,11 +13,12 @@ import (
 
 // Defaults stores the user's preferred project defaults.
 type Defaults struct {
-	Build    string `yaml:"build,omitempty"`
-	Language string `yaml:"language,omitempty"`
-	Java     string `yaml:"java,omitempty"`
-	Boot     string `yaml:"boot,omitempty"`
-	Group    string `yaml:"group,omitempty"`
+	Build        string `yaml:"build,omitempty"`
+	Language     string `yaml:"language,omitempty"`
+	Java         string `yaml:"java,omitempty"`
+	Boot         string `yaml:"boot,omitempty"`
+	Group        string `yaml:"group,omitempty"`
+	ConfigFormat string `yaml:"config-format,omitempty"`
 }
 
 // Config represents ~/.spring-create/config.yaml.
@@ -149,6 +150,13 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("unsupported default language %q", c.Defaults.Language)
 		}
 	}
+	if c.Defaults.ConfigFormat != "" {
+		normalized, err := validator.ValidateConfigurationFileFormat(c.Defaults.ConfigFormat)
+		if err != nil {
+			return err
+		}
+		c.Defaults.ConfigFormat = normalized
+	}
 	return nil
 }
 
@@ -172,6 +180,9 @@ func ApplyToProjectConfig(userCfg *Config, projCfg *generator.ProjectConfig) {
 	}
 	if projCfg.GroupID == "" && userCfg.Defaults.Group != "" {
 		projCfg.GroupID = userCfg.Defaults.Group
+	}
+	if projCfg.ConfigurationFileFormat == "" && userCfg.Defaults.ConfigFormat != "" {
+		projCfg.ConfigurationFileFormat = userCfg.Defaults.ConfigFormat
 	}
 	if len(projCfg.Dependencies) == 0 && len(userCfg.Dependencies) > 0 {
 		projCfg.Dependencies = append([]string(nil), userCfg.Dependencies...)

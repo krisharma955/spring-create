@@ -24,6 +24,14 @@ const testMetaJSON = `{
   "bootVersion": {"type": "single-select", "default": "3.4.0", "values": [{"id": "3.4.0", "name": "3.4.0"}]},
   "javaVersion": {"type": "single-select", "default": "21", "values": [{"id": "21", "name": "21"}, {"id": "17", "name": "17"}]},
   "packaging": {"type": "single-select", "default": "jar", "values": [{"id": "jar", "name": "Jar"}]},
+  "configurationFileFormat": {
+    "type": "single-select",
+    "default": "properties",
+    "values": [
+      {"id": "properties", "name": "Properties"},
+      {"id": "yaml", "name": "YAML"}
+    ]
+  },
   "groupId": {"type": "text", "default": "com.example"},
   "artifactId": {"type": "text", "default": "demo"},
   "name": {"type": "text", "default": "demo"},
@@ -122,5 +130,85 @@ func TestQuickModeInvalidDependencyFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unsupported dependency") {
 		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestQuickModeConfigFormatFlagsAndDefault(t *testing.T) {
+	zipBytes := makeFakeZipBytes(t)
+
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		wantQuery string
+	}{
+		{
+			name:      "default from metadata",
+			args:      []string{"demo", "--quick"},
+			wantQuery: "configurationFileFormat=properties",
+		},
+		{
+			name:      "explicit yaml",
+			args:      []string{"demo", "--quick", "--config-format", "yaml"},
+			wantQuery: "configurationFileFormat=yaml",
+		},
+		{
+			name:      "explicit properties",
+			args:      []string{"demo", "--quick", "--config-format", "properties"},
+			wantQuery: "configurationFileFormat=properties",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var capturedQuery string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/metadata/client":
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(testMetaJSON))
+				case "/starter.zip":
+					capturedQuery = r.URL.RawQuery
+					w.Header().Set("Content-Type", "application/zip")
+					_, _ = w.Write(zipBytes)
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer srv.Close()
+
+			outDir := filepath.Join(t.TempDir(), "demo")
+			args := append(tc.args, "--dir", outDir, "--api-url", srv.URL)
+			root := NewRootCmd()
+			root.SetArgs(args)
+
+			if err := root.Execute(); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !strings.Contains(capturedQuery, tc.wantQuery) {
+				t.Errorf("expected query %q to contain %q", capturedQuery, tc.wantQuery)
+			}
+		})
+	}
+}
+
+func TestQuickModeInvalidConfigFormatFails(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(testMetaJSON))
+	}))
+	defer srv.Close()
+
+	outDir := filepath.Join(t.TempDir(), "bad")
+	root := NewRootCmd()
+	root.SetArgs([]string{
+		"bad",
+		"--quick",
+		"--config-format", "toml",
+		"--dir", outDir,
+		"--api-url", srv.URL,
+	})
+
+	err := root.Execute()
+	wantErr := `unsupported configuration format "toml"; supported formats: properties, yaml`
+	if err == nil || !strings.Contains(err.Error(), wantErr) {
+		t.Fatalf("expected error containing %q, got %v", wantErr, err)
 	}
 }

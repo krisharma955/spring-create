@@ -86,6 +86,7 @@ spring-create subnet --quick \
 | `--language` | Programming language (`java`, `kotlin`, `groovy`) |
 | `--java` | Java version (e.g., `21`, `17`) |
 | `--boot` | Spring Boot version |
+| `--config-format` | Spring configuration file format (`properties`, `yaml`) |
 | `--deps` | Comma-separated dependency IDs |
 | `--dir` | Output directory |
 | `--quick` | Skip interactive prompts and use flags/defaults |
@@ -123,6 +124,7 @@ defaults:
   language: java
   java: "21"
   group: com.krish
+  config-format: yaml
 
 dependencies:
   - web
@@ -145,6 +147,9 @@ spring-create orders-api --quick --build maven --java 21 --deps web,data-jpa,pos
 
 # Quick Gradle project in a custom directory
 spring-create billing --quick --build gradle --dir ./services/billing --deps web,actuator
+
+# Quick project with YAML configuration
+spring-create my-api --quick --config-format yaml
 ```
 
 ## Development Setup

@@ -112,3 +112,73 @@ func TestValidateConfigAgainstMetadata(t *testing.T) {
 		t.Errorf("expected force=true to allow existing dir, got: %v", err)
 	}
 }
+
+func TestValidateConfigurationFileFormat(t *testing.T) {
+	cases := []struct {
+		input string
+		want  string
+		ok    bool
+	}{
+		{"properties", "properties", true},
+		{"yaml", "yaml", true},
+		{"YAML", "yaml", true},
+		{" Properties ", "properties", true},
+		{"toml", "", false},
+	}
+
+	for _, tc := range cases {
+		got, err := ValidateConfigurationFileFormat(tc.input)
+		if tc.ok {
+			if err != nil {
+				t.Errorf("ValidateConfigurationFileFormat(%q) unexpected error: %v", tc.input, err)
+			}
+			if got != tc.want {
+				t.Errorf("ValidateConfigurationFileFormat(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+		} else {
+			if err == nil {
+				t.Errorf("ValidateConfigurationFileFormat(%q) expected error, got nil", tc.input)
+			}
+		}
+	}
+
+	_, err := ValidateConfigurationFileFormat("toml")
+	wantErr := `unsupported configuration format "toml"; supported formats: properties, yaml`
+	if err == nil || err.Error() != wantErr {
+		t.Errorf("expected error %q, got %v", wantErr, err)
+	}
+
+	meta := &generator.Metadata{
+		Type: generator.TypeSection{
+			Default: "maven-project",
+			Values:  []generator.TypeOption{{ID: "maven-project", Name: "Maven"}},
+		},
+		ConfigurationFileFormat: generator.SelectSection{
+			Default: "properties",
+			Values: []generator.SelectOption{
+				{ID: "properties", Name: "Properties"},
+			},
+		},
+	}
+
+	cfg := &generator.ProjectConfig{
+		Name:                    "demo",
+		GroupID:                 "com.example",
+		ArtifactID:              "demo",
+		PackageName:             "com.example.demo",
+		BuildTool:               "maven-project",
+		ConfigurationFileFormat: "YAML",
+		OutputDir:               filepath.Join(t.TempDir(), "demo"),
+	}
+	if err := ValidateConfig(cfg, meta); err == nil {
+		t.Error("expected error when yaml is not in metadata ConfigurationFileFormat.Values")
+	}
+
+	meta.ConfigurationFileFormat.Values = append(meta.ConfigurationFileFormat.Values, generator.SelectOption{ID: "yaml", Name: "YAML"})
+	if err := ValidateConfig(cfg, meta); err != nil {
+		t.Fatalf("expected normalized YAML to be valid, got: %v", err)
+	}
+	if cfg.ConfigurationFileFormat != "yaml" {
+		t.Errorf("expected normalized ConfigurationFileFormat 'yaml', got %q", cfg.ConfigurationFileFormat)
+	}
+}

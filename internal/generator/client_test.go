@@ -60,6 +60,14 @@ const sampleMetadataJSON = `{
       {"id": "jar", "name": "Jar"}
     ]
   },
+  "configurationFileFormat": {
+    "type": "single-select",
+    "default": "properties",
+    "values": [
+      {"id": "properties", "name": "Properties"},
+      {"id": "yaml", "name": "YAML"}
+    ]
+  },
   "groupId": {"type": "text", "default": "com.example"},
   "artifactId": {"type": "text", "default": "demo"},
   "name": {"type": "text", "default": "demo"},
@@ -114,6 +122,48 @@ func TestFetchMetadataSuccess(t *testing.T) {
 	}
 	if buildID, ok := meta.ResolveBuildType("gradle"); !ok || buildID != "gradle-project" {
 		t.Errorf("expected gradle -> gradle-project, got %s (ok=%v)", buildID, ok)
+	}
+	if meta.ConfigurationFileFormat.Default != "properties" {
+		t.Errorf("expected default configurationFileFormat properties, got %s", meta.ConfigurationFileFormat.Default)
+	}
+	if len(meta.ConfigurationFileFormat.Values) != 2 {
+		t.Fatalf("expected 2 configurationFileFormat values, got %d", len(meta.ConfigurationFileFormat.Values))
+	}
+	if !meta.HasConfigurationFileFormat("properties") || !meta.HasConfigurationFileFormat("yaml") {
+		t.Errorf("expected properties and yaml to be supported configuration formats")
+	}
+}
+
+func TestBuildStarterQueryConfigurationFileFormat(t *testing.T) {
+	baseCfg := ProjectConfig{
+		Name:        "demo",
+		GroupID:     "com.example",
+		ArtifactID:  "demo",
+		PackageName: "com.example.demo",
+		BuildTool:   "maven-project",
+		Language:    "java",
+		JavaVersion: "21",
+		BootVersion: "3.4.0",
+	}
+
+	emptyQuery := baseCfg.BuildStarterQuery()
+	if emptyQuery.Has("configurationFileFormat") {
+		t.Errorf("expected empty ConfigurationFileFormat not to set query parameter, got %q", emptyQuery.Get("configurationFileFormat"))
+	}
+	if emptyQuery.Get("type") != "maven-project" || emptyQuery.Get("language") != "java" || emptyQuery.Get("bootVersion") != "3.4.0" {
+		t.Errorf("unexpected existing query parameters: %v", emptyQuery)
+	}
+
+	propsCfg := baseCfg
+	propsCfg.ConfigurationFileFormat = "properties"
+	if got := propsCfg.BuildStarterQuery().Get("configurationFileFormat"); got != "properties" {
+		t.Errorf("expected configurationFileFormat=properties, got %q", got)
+	}
+
+	yamlCfg := baseCfg
+	yamlCfg.ConfigurationFileFormat = "yaml"
+	if got := yamlCfg.BuildStarterQuery().Get("configurationFileFormat"); got != "yaml" {
+		t.Errorf("expected configurationFileFormat=yaml, got %q", got)
 	}
 }
 

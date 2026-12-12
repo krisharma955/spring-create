@@ -13,17 +13,18 @@ const metadataAcceptHeader = "application/vnd.initializr.v2.2+json, application/
 
 // Metadata represents the Spring Initializr /metadata/client response.
 type Metadata struct {
-	Dependencies DependencySection `json:"dependencies"`
-	Type         TypeSection       `json:"type"`
-	BootVersion  SelectSection     `json:"bootVersion"`
-	JavaVersion  SelectSection     `json:"javaVersion"`
-	Language     SelectSection     `json:"language"`
-	Packaging    SelectSection     `json:"packaging"`
-	GroupID      TextSection       `json:"groupId"`
-	ArtifactID   TextSection       `json:"artifactId"`
-	Name         TextSection       `json:"name"`
-	Description  TextSection       `json:"description"`
-	PackageName  TextSection       `json:"packageName"`
+	Dependencies            DependencySection `json:"dependencies"`
+	Type                    TypeSection       `json:"type"`
+	BootVersion             SelectSection     `json:"bootVersion"`
+	JavaVersion             SelectSection     `json:"javaVersion"`
+	Language                SelectSection     `json:"language"`
+	Packaging               SelectSection     `json:"packaging"`
+	ConfigurationFileFormat SelectSection     `json:"configurationFileFormat"`
+	GroupID                 TextSection       `json:"groupId"`
+	ArtifactID              TextSection       `json:"artifactId"`
+	Name                    TextSection       `json:"name"`
+	Description             TextSection       `json:"description"`
+	PackageName             TextSection       `json:"packageName"`
 }
 
 type TextSection struct {
@@ -144,6 +145,16 @@ func (m *Metadata) HasBootVersion(version string) bool {
 func (m *Metadata) HasLanguage(lang string) bool {
 	for _, v := range m.Language.Values {
 		if strings.EqualFold(v.ID, lang) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasConfigurationFileFormat checks whether the given configuration file format ID is supported.
+func (m *Metadata) HasConfigurationFileFormat(format string) bool {
+	for _, v := range m.ConfigurationFileFormat.Values {
+		if strings.EqualFold(v.ID, format) {
 			return true
 		}
 	}

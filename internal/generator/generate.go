@@ -11,19 +11,20 @@ import (
 // ProjectConfig holds all parameters needed to generate a Spring Boot project.
 // This single model is shared across interactive and quick/flag modes.
 type ProjectConfig struct {
-	Name         string
-	GroupID      string
-	ArtifactID   string
-	PackageName  string
-	Description  string
-	BuildTool    string // e.g., "maven-project" or "gradle-project" (or "maven"/"gradle")
-	Language     string // e.g., "java"
-	JavaVersion  string // e.g., "21"
-	BootVersion  string // e.g., "3.4.0"
-	Packaging    string // e.g., "jar"
-	Dependencies []string
-	OutputDir    string
-	Force        bool
+	Name                    string
+	GroupID                 string
+	ArtifactID              string
+	PackageName             string
+	Description             string
+	BuildTool               string // e.g., "maven-project" or "gradle-project" (or "maven"/"gradle")
+	Language                string // e.g., "java"
+	JavaVersion             string // e.g., "21"
+	BootVersion             string // e.g., "3.4.0"
+	Packaging               string // e.g., "jar"
+	ConfigurationFileFormat string // e.g., "properties" or "yaml"
+	Dependencies            []string
+	OutputDir               string
+	Force                   bool
 }
 
 // BuildStarterQuery constructs the URL query parameters for /starter.zip.
@@ -58,6 +59,9 @@ func (cfg *ProjectConfig) BuildStarterQuery() url.Values {
 	}
 	if cfg.JavaVersion != "" {
 		q.Set("javaVersion", cfg.JavaVersion)
+	}
+	if cfg.ConfigurationFileFormat != "" {
+		q.Set("configurationFileFormat", cfg.ConfigurationFileFormat)
 	}
 	if len(cfg.Dependencies) > 0 {
 		q.Set("dependencies", strings.Join(cfg.Dependencies, ","))

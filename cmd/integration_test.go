@@ -160,3 +160,78 @@ func TestIntegrationInterruptedDownload(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationConfigurationFileFormats(t *testing.T) {
+	makeZipWithConfig := func(t *testing.T, configFilename string) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		pom, err := zw.Create("pom.xml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = pom.Write([]byte("<project/>"))
+		cfgFile, err := zw.Create(filepath.Join("src", "main", "resources", configFilename))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = cfgFile.Write([]byte("spring.application.name=demo\n"))
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+
+	cases := []struct {
+		format       string
+		expectedFile string
+	}{
+		{format: "properties", expectedFile: "application.properties"},
+		{format: "yaml", expectedFile: "application.yml"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.format, func(t *testing.T) {
+			var capturedFormat string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/metadata/client":
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(testMetaJSON))
+				case "/starter.zip":
+					capturedFormat = r.URL.Query().Get("configurationFileFormat")
+					filename := "application.properties"
+					if capturedFormat == "yaml" {
+						filename = "application.yml"
+					}
+					w.Header().Set("Content-Type", "application/zip")
+					_, _ = w.Write(makeZipWithConfig(t, filename))
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer srv.Close()
+
+			dest := filepath.Join(t.TempDir(), "proj-"+tc.format)
+			root := NewRootCmd()
+			root.SetArgs([]string{
+				"proj-" + tc.format,
+				"--quick",
+				"--config-format", tc.format,
+				"--dir", dest,
+				"--api-url", srv.URL,
+			})
+			if err := root.Execute(); err != nil {
+				t.Fatalf("Execute failed: %v", err)
+			}
+
+			if capturedFormat != tc.format {
+				t.Errorf("expected outgoing query configurationFileFormat=%q, got %q", tc.format, capturedFormat)
+			}
+			configPath := filepath.Join(dest, "src", "main", "resources", tc.expectedFile)
+			if _, err := os.Stat(configPath); err != nil {
+				t.Errorf("expected extracted config file at %s: %v", configPath, err)
+			}
+		})
+	}
+}

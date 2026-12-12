@@ -28,27 +28,7 @@ func RunInteractive(cfg *generator.ProjectConfig, meta *generator.Metadata) (*ge
 			cfg.Name = "demo"
 		}
 	}
-	if cfg.GroupID == "" {
-		cfg.GroupID = meta.GroupID.Default
-		if cfg.GroupID == "" {
-			cfg.GroupID = "com.example"
-		}
-	}
-	if cfg.BuildTool == "" {
-		cfg.BuildTool = meta.Type.Default
-	}
-	if cfg.Language == "" {
-		cfg.Language = meta.Language.Default
-	}
-	if cfg.JavaVersion == "" {
-		cfg.JavaVersion = meta.JavaVersion.Default
-	}
-	if cfg.BootVersion == "" {
-		cfg.BootVersion = meta.BootVersion.Default
-	}
-	if cfg.Packaging == "" {
-		cfg.Packaging = meta.Packaging.Default
-	}
+	applyInteractiveDefaults(cfg, meta)
 
 	// Step 1: Project Identity
 	identityForm := huh.NewForm(
@@ -119,26 +99,37 @@ func RunInteractive(cfg *generator.ProjectConfig, meta *generator.Metadata) (*ge
 	langOpts := selectOptions(meta.Language.Values)
 	javaOpts := selectOptions(meta.JavaVersion.Values)
 	bootOpts := selectOptions(meta.BootVersion.Values)
+	configOpts := selectOptions(meta.ConfigurationFileFormat.Values)
+
+	stackFields := []huh.Field{
+		huh.NewSelect[string]().
+			Title("Build tool").
+			Options(buildOpts...).
+			Value(&cfg.BuildTool),
+		huh.NewSelect[string]().
+			Title("Language").
+			Options(langOpts...).
+			Value(&cfg.Language),
+		huh.NewSelect[string]().
+			Title("Java version").
+			Options(javaOpts...).
+			Value(&cfg.JavaVersion),
+		huh.NewSelect[string]().
+			Title("Spring Boot version").
+			Options(bootOpts...).
+			Value(&cfg.BootVersion),
+	}
+	if len(configOpts) > 0 {
+		stackFields = append(stackFields,
+			huh.NewSelect[string]().
+				Title("Configuration file").
+				Options(configOpts...).
+				Value(&cfg.ConfigurationFileFormat),
+		)
+	}
 
 	stackForm := huh.NewForm(
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("Build tool").
-				Options(buildOpts...).
-				Value(&cfg.BuildTool),
-			huh.NewSelect[string]().
-				Title("Language").
-				Options(langOpts...).
-				Value(&cfg.Language),
-			huh.NewSelect[string]().
-				Title("Java version").
-				Options(javaOpts...).
-				Value(&cfg.JavaVersion),
-			huh.NewSelect[string]().
-				Title("Spring Boot version").
-				Options(bootOpts...).
-				Value(&cfg.BootVersion),
-		),
+		huh.NewGroup(stackFields...),
 	).WithTheme(huh.ThemeCharm())
 
 	if err := stackForm.Run(); err != nil {
@@ -222,10 +213,51 @@ func printSummary(cfg *generator.ProjectConfig) {
 		ui.SummaryLine("Build Tool", cfg.BuildTool),
 		ui.SummaryLine("Language / Java", cfg.Language+" "+cfg.JavaVersion),
 		ui.SummaryLine("Spring Boot", cfg.BootVersion),
+		ui.SummaryLine("Configuration", formatConfigLabel(cfg.ConfigurationFileFormat)),
 		ui.SummaryLine("Dependencies", deps),
 		ui.SummaryLine("Output Dir", cfg.OutputDir),
 	}
 	fmt.Println()
 	fmt.Println(ui.BoxStyle.Render(strings.Join(lines, "\n")))
 	fmt.Println()
+}
+
+func formatConfigLabel(format string) string {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "yaml":
+		return "YAML"
+	case "properties":
+		return "Properties"
+	case "":
+		return "Properties"
+	default:
+		return format
+	}
+}
+
+func applyInteractiveDefaults(cfg *generator.ProjectConfig, meta *generator.Metadata) {
+	if cfg.GroupID == "" {
+		cfg.GroupID = meta.GroupID.Default
+		if cfg.GroupID == "" {
+			cfg.GroupID = "com.example"
+		}
+	}
+	if cfg.BuildTool == "" {
+		cfg.BuildTool = meta.Type.Default
+	}
+	if cfg.Language == "" {
+		cfg.Language = meta.Language.Default
+	}
+	if cfg.JavaVersion == "" {
+		cfg.JavaVersion = meta.JavaVersion.Default
+	}
+	if cfg.BootVersion == "" {
+		cfg.BootVersion = meta.BootVersion.Default
+	}
+	if cfg.Packaging == "" {
+		cfg.Packaging = meta.Packaging.Default
+	}
+	if cfg.ConfigurationFileFormat == "" {
+		cfg.ConfigurationFileFormat = meta.ConfigurationFileFormat.Default
+	}
 }

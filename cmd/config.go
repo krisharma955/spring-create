@@ -40,6 +40,7 @@ func newConfigCmd() *cobra.Command {
 			fmt.Println(ui.SummaryLine("Java", emptyFallback(cfg.Defaults.Java, "(unset)")))
 			fmt.Println(ui.SummaryLine("Spring Boot", emptyFallback(cfg.Defaults.Boot, "(unset)")))
 			fmt.Println(ui.SummaryLine("Group ID", emptyFallback(cfg.Defaults.Group, "(unset)")))
+			fmt.Println(ui.SummaryLine("Config Format", emptyFallback(cfg.Defaults.ConfigFormat, "(unset)")))
 			deps := "(none)"
 			if len(cfg.Dependencies) > 0 {
 				deps = strings.Join(cfg.Dependencies, ", ")
@@ -82,12 +83,13 @@ func newConfigInitCmd() *cobra.Command {
 
 func newConfigSetCmd() *cobra.Command {
 	var (
-		build    string
-		language string
-		java     string
-		boot     string
-		group    string
-		deps     []string
+		build        string
+		language     string
+		java         string
+		boot         string
+		group        string
+		configFormat string
+		deps         []string
 	)
 
 	cmd := &cobra.Command{
@@ -125,13 +127,17 @@ func newConfigSetCmd() *cobra.Command {
 				cfg.Defaults.Group = group
 				changed = true
 			}
+			if cmd.Flags().Changed("config-format") {
+				cfg.Defaults.ConfigFormat = configFormat
+				changed = true
+			}
 			if cmd.Flags().Changed("deps") {
 				cfg.Dependencies = cleanDeps(deps)
 				changed = true
 			}
 
 			if !changed {
-				return fmt.Errorf("no settings provided; use --group, --build, --java, --boot, --language, or --deps")
+				return fmt.Errorf("no settings provided; use --group, --build, --java, --boot, --language, --config-format, or --deps")
 			}
 
 			if err := config.Save(path, cfg); err != nil {
@@ -147,6 +153,7 @@ func newConfigSetCmd() *cobra.Command {
 	cmd.Flags().StringVar(&java, "java", "", "Default Java version")
 	cmd.Flags().StringVar(&boot, "boot", "", "Default Spring Boot version")
 	cmd.Flags().StringVar(&group, "group", "", "Default Group ID")
+	cmd.Flags().StringVar(&configFormat, "config-format", "", "Default configuration file format (properties, yaml)")
 	cmd.Flags().StringSliceVar(&deps, "deps", nil, "Default comma-separated dependencies")
 	return cmd
 }

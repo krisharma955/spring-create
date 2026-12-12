@@ -65,6 +65,17 @@ func ValidatePackageName(pkg string) error {
 	return nil
 }
 
+// ValidateConfigurationFileFormat validates and normalizes the Spring configuration file format.
+func ValidateConfigurationFileFormat(format string) (string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(format))
+	switch normalized {
+	case "properties", "yaml":
+		return normalized, nil
+	default:
+		return "", fmt.Errorf("unsupported configuration format %q; supported formats: properties, yaml", format)
+	}
+}
+
 // ValidateOutputDir checks that the output directory is writable and not a non-empty existing dir (unless force is true).
 func ValidateOutputDir(dir string, force bool) error {
 	dir = strings.TrimSpace(dir)
@@ -156,6 +167,13 @@ func ValidateConfig(cfg *generator.ProjectConfig, meta *generator.Metadata) erro
 	if err := ValidateOutputDir(cfg.OutputDir, cfg.Force); err != nil {
 		return err
 	}
+	if cfg.ConfigurationFileFormat != "" {
+		normalized, err := ValidateConfigurationFileFormat(cfg.ConfigurationFileFormat)
+		if err != nil {
+			return err
+		}
+		cfg.ConfigurationFileFormat = normalized
+	}
 
 	if meta != nil {
 		if resolved, ok := meta.ResolveBuildType(cfg.BuildTool); !ok {
@@ -174,6 +192,10 @@ func ValidateConfig(cfg *generator.ProjectConfig, meta *generator.Metadata) erro
 
 		if cfg.BootVersion != "" && !meta.HasBootVersion(cfg.BootVersion) {
 			return fmt.Errorf("unsupported Spring Boot version %q", cfg.BootVersion)
+		}
+
+		if cfg.ConfigurationFileFormat != "" && len(meta.ConfigurationFileFormat.Values) > 0 && !meta.HasConfigurationFileFormat(cfg.ConfigurationFileFormat) {
+			return fmt.Errorf("unsupported configuration format %q; supported formats: properties, yaml", cfg.ConfigurationFileFormat)
 		}
 
 		for _, depID := range cfg.Dependencies {
